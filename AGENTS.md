@@ -38,7 +38,7 @@ No CI, no test suite, no linter — nix parse/eval is the check.
   the `llm-agents` flake input), the custom GGPC provider rendered
   into `~/.omp/agent/models.yml` by `home.file`, and the per-user
   `llmAgentsPkgs.opencode2-desktop` + `llmAgentsPkgs.dsh` +
-  `unstablePkgs.eas-cli`.
+  `llmAgentsPkgs.pi` + `unstablePkgs.eas-cli`.
 - omp (oh-my-pi, omp.sh) is NOT a package group: it is installed per-user via
   home-manager — `programs.omp` in `common/home.nix`, package from
   `nixpkgs-unstable`, module from the `omp` flake input. (llm-agents.nix also
@@ -75,6 +75,12 @@ No CI, no test suite, no linter — nix parse/eval is the check.
   every machine. It was formerly the repo's only local `pkgs/` build; the
   wrapper fixes that local build needed (`--expose-internals`, `/bin/bash`
   substitution) live in llm-agents now.
+- pi (pi-coding-agent) is the same story: `llmAgentsPkgs.pi` from the same
+  `llm-agents` pin, per-user in `home.packages`. llm-agents compiles it with
+  Bun into a standalone binary laid out like upstream's release (theme,
+  assets, native prebuilds) and wraps it with `fd` + `ripgrep` on PATH; it is
+  terminal-only, so it stays out of the system groups. `pi-acp` (ACP adapter)
+  and `picoclaw` also exist in that flake if ever needed.
 - `pkgs/` — no longer exists: `dsh` (a `buildNpmPackage` from the published
   npm tarball) was the only repo-local package, and it is now taken from
   llm-agents instead, so there are no repo-local overlays in either pkgs set.

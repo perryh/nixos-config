@@ -31,6 +31,12 @@
     # opencode2 (nix flake update llm-agents). Dev version by design: upstream
     # tracks the npm `next` dist-tag. Terminal-only, so per-user like omp.
     llmAgentsPkgs.dsh
+    # pi (pi-coding-agent) — another terminal coding agent, from the same
+    # llm-agents pin. llm-agents compiles it with Bun into a standalone binary
+    # (upstream's release layout, theme/assets/native prebuilds included) and
+    # wraps it with fd + ripgrep on PATH. The npm/Node entry point is only
+    # used there when Bun is turned off. Terminal-only, so per-user.
+    llmAgentsPkgs.pi
     # Expo Application Services CLI (eas build/submit/update). The stable
     # 26.05 pin is far behind (18.7.0 there vs 27.2.0 on unstable), so it
     # rides the nixpkgs-unstable pin. It is a plain Node CLI (no GUI), so
