@@ -24,6 +24,13 @@
       mkdir -p $out/bin
       ln -s ${llmAgentsPkgs.opencode2}/bin/opencode2 $out/bin/opencode
     '')
+    # dsh — DeepSeek's terminal agent harness. This repo used to build it
+    # locally from the published npm tarball (npmDepsHash + the
+    # --expose-internals / /bin/bash fixes in its postInstall); llm-agents.nix
+    # now ships the same build, so take it from the SAME flake rev as
+    # opencode2 (nix flake update llm-agents). Dev version by design: upstream
+    # tracks the npm `next` dist-tag. Terminal-only, so per-user like omp.
+    llmAgentsPkgs.dsh
     # Expo Application Services CLI (eas build/submit/update). The stable
     # 26.05 pin is far behind (18.7.0 there vs 27.2.0 on unstable), so it
     # rides the nixpkgs-unstable pin. It is a plain Node CLI (no GUI), so

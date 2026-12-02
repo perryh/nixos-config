@@ -37,7 +37,8 @@ No CI, no test suite, no linter — nix parse/eval is the check.
   oh-my-zsh, `programs.omp` settings, `programs.opencode` (binary only, from
   the `llm-agents` flake input), the custom GGPC provider rendered
   into `~/.omp/agent/models.yml` by `home.file`, and the per-user
-  `llmAgentsPkgs.opencode2-desktop` + `unstablePkgs.eas-cli`.
+  `llmAgentsPkgs.opencode2-desktop` + `llmAgentsPkgs.dsh` +
+  `unstablePkgs.eas-cli`.
 - omp (oh-my-pi, omp.sh) is NOT a package group: it is installed per-user via
   home-manager — `programs.omp` in `common/home.nix`, package from
   `nixpkgs-unstable`, module from the `omp` flake input. (llm-agents.nix also
@@ -67,9 +68,17 @@ No CI, no test suite, no linter — nix parse/eval is the check.
   opencode.json` + `tui.json` when those options are set, and this machine's
   files are hand-written. It is a GUI app, so the desktop stays out of the
   system groups.
+- dsh (DeepSeek's terminal agent harness) comes from the `llm-agents` flake
+  input too: plain `llmAgentsPkgs.dsh` in `home.packages` (same rev as
+  opencode2; refresh with `nix flake update llm-agents`). It is a dev-track
+  package (`@deepseek-ai/dsh` npm `next` tag), terminal-only, so per-user on
+  every machine. It was formerly the repo's only local `pkgs/` build; the
+  wrapper fixes that local build needed (`--expose-internals`, `/bin/bash`
+  substitution) live in llm-agents now.
 - `pkgs/` — no longer exists: `dsh` (a `buildNpmPackage` from the published
-  npm tarball) was the only repo-local package and has been removed, so there
-  are no repo-local overlays in either pkgs set. To reintroduce one: put it at
+  npm tarball) was the only repo-local package, and it is now taken from
+  llm-agents instead, so there are no repo-local overlays in either pkgs set.
+  To reintroduce one: put it at
   `pkgs/<name>/default.nix`, apply it to BOTH pkgs sets — stable via
   `nixpkgs.overlays` in common.nix, unstable via `overlays` in the flake.nix
   `unstablePkgs` import — then reference it by name in a group.
@@ -202,6 +211,10 @@ No CI, no test suite, no linter — nix parse/eval is the check.
   (`nix flake update llm-agents`) instead. If it is ever moved back to
   nixpkgs, the old note (per-platform `outputHash`, "hash mismatch ...
   specified: xfOVcw1…") is in git history.
+- dsh moved the same way: its local `buildNpmPackage` (npmDepsHash,
+  `--expose-internals` node wrapper, `/bin/bash` substitution) is gone;
+  `llmAgentsPkgs.dsh` is the same build from the `llm-agents` pin. Do not
+  reintroduce a local copy — bump `flake.lock` instead.
 - "Git tree is dirty" warning after a rebuild is harmless (uncommitted
   flake.lock). `flake.lock` may end up root-owned after sudo rebuilds —
   regenerate in a `cp -r` of the repo under /tmp, then swap the file back.
