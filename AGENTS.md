@@ -35,31 +35,38 @@ No CI, no test suite, no linter — nix parse/eval is the check.
   from unstable exactly once.
 - `common/home.nix` — shared home-manager user config: git identity, zsh +
   oh-my-zsh, `programs.omp` settings, `programs.opencode` (binary only, from
-  `nixpkgs-unstable`), the custom GGPC provider rendered
+  the `llm-agents` flake input), the custom GGPC provider rendered
   into `~/.omp/agent/models.yml` by `home.file`, and the per-user
-  `unstablePkgs.opencode-desktop` + `unstablePkgs.eas-cli`.
+  `llmAgentsPkgs.opencode2-desktop` + `unstablePkgs.eas-cli`.
 - omp (oh-my-pi, omp.sh) is NOT a package group: it is installed per-user via
   home-manager — `programs.omp` in `common/home.nix`, package from
-  `nixpkgs-unstable`, module from the `omp` flake input. `programs.omp.settings`
+  `nixpkgs-unstable`, module from the `omp` flake input. (llm-agents.nix also
+  carries an `omp` package; it is deliberately unused.) `programs.omp.settings`
   overwrite `~/.omp/agent/config.yml` (as a writable copy) on every switch,
   so edits made inside omp are lost on the next switch — same for
   `models.yml`; change settings in `common/home.nix` instead.
-- OpenCode 2 (opencode.ai) is installed the same way: `programs.opencode` in
-  `common/home.nix`, package `unstablePkgs.opencode` — nixpkgs now carries
-  opencode v2 (source-built with nixpkgs' own bun), so there is no repo-local
-  package anymore; its wrapper sets `OPENCODE_DISABLE_AUTOUPDATE`, so the
-  version is whatever the `nixpkgs-unstable` pin holds (2.3.0 at the current
-  lock; refresh with `nix flake update nixpkgs-unstable`). A temporary
-  `let` override that patched the `opencode-node_modules` FOD hash (commit
-  `ffb62e1`) was removed once the unstable pin carried nixpkgs' per-platform
-  `outputHash` fix (`c399e1b7`) — no override is needed now. No
+- OpenCode 2 (opencode.ai) comes from the `llm-agents` flake input
+  (`github:numtide/llm-agents.nix`), NOT from nixpkgs: `programs.opencode`
+  takes `llmAgentsPkgs.opencode2` (prebuilt Bun binary from
+  `@opencode/cli-<platform>`) and the GUI is `llmAgentsPkgs.opencode2-desktop`
+  (linux `.deb` repack, darwin `.dmg`). Both share one flake rev, so CLI and
+  desktop are always the same version (2.4.3 at the current lock; refresh
+  with `nix flake update llm-agents`). The input keeps its OWN pinned
+  nixpkgs — do NOT add `inputs.nixpkgs.follows`: upstream builds/tests only
+  against its own unstable pin and its README warns a stable branch breaks it.
+  Paths: `llmAgentsPkgs` is passed to `common/home.nix` as a home-manager
+  `extraSpecialArgs` entry — set in `mkHost` (flake.nix) →
+  `common/common.nix` for the hosts, and directly in
+  `homeConfigurations.perry-mac` (system `aarch64-darwin`). llm-agents names
+  the binary `opencode2` on purpose (coexistence with v1), so
+  `common/home.nix` also installs an `opencode-2-compat` symlink
+  (`$out/bin/opencode -> .../bin/opencode2`) to keep the familiar command, and
+  sets `home.sessionVariables.OPENCODE_DISABLE_AUTOUPDATE = "true"` (llm-agents'
+  wrapper does not; the store path is read-only). No
   `programs.opencode.settings`: the module only writes `~/.config/opencode/
   opencode.json` + `tui.json` when those options are set, and this machine's
-  files are hand-written. The desktop GUI client rides the same pin as a plain
-  `home.packages` entry, `unstablePkgs.opencode-desktop` (2.3.0 on unstable;
-  stable 26.05 only has 1.15.10, so it must not come from there) — it is a GUI
-  app, so it stays out of the system groups, and the darwin build exists, so
-  the Mac gets it too.
+  files are hand-written. It is a GUI app, so the desktop stays out of the
+  system groups.
 - `pkgs/` — no longer exists: `dsh` (a `buildNpmPackage` from the published
   npm tarball) was the only repo-local package and has been removed, so there
   are no repo-local overlays in either pkgs set. To reintroduce one: put it at
@@ -108,7 +115,8 @@ No CI, no test suite, no linter — nix parse/eval is the check.
 - Upgrade nixpkgs: `nix flake lock --update-input nixpkgs`, then rebuild all
   hosts and commit `flake.lock` (the lock file is the version pin). Refresh
   unstable-tracked groups: `nix flake update nixpkgs-unstable`; the omp module
-  pin separately: `nix flake update omp`.
+  pin separately: `nix flake update omp`; OpenCode 2 (CLI + desktop together)
+  with `nix flake update llm-agents`.
 - Syntax gate (cheap — always run): `nix-instantiate --parse <file.nix>`
 - Eval check (the real gate — parse catches syntax only; eval catches type
   errors and wrong attr names):
@@ -188,14 +196,12 @@ No CI, no test suite, no linter — nix parse/eval is the check.
 - perry-office overrides `hardware.nvidia.package` with a `mkDriver` 595.99.02
   point release (stable 26.05's driver predates kernel 7.2); drop the override
   once 26.05 ships >= 595.99.02.
-- `common/home.nix`'s `opencode` override was removed on 2026-11-12: the
-  `nixpkgs-unstable` pin now carries nixpkgs' `c399e1b7` "opencode: fix hash"
-  (per-platform `outputHash` for the `opencode-node_modules` FOD), and
-  `programs.opencode.package` is plain `unstablePkgs.opencode` (2.3.0 at the
-  current pin).
-  If the FOD ever reports "hash mismatch ... specified: xfOVcw1…" after an
-  unstable bump, that is an upstream regression — re-add a `let` override with
-  the build's "got" hash per platform and note the removal trigger here.
+- OpenCode 2 no longer comes from nixpkgs (since the 2026-12-01 switch to
+  llm-agents.nix): the historical `opencode-node_modules` FOD-hash pitfall and
+  its `let`-override workaround are gone with it — edit `flake.lock`
+  (`nix flake update llm-agents`) instead. If it is ever moved back to
+  nixpkgs, the old note (per-platform `outputHash`, "hash mismatch ...
+  specified: xfOVcw1…") is in git history.
 - "Git tree is dirty" warning after a rebuild is harmless (uncommitted
   flake.lock). `flake.lock` may end up root-owned after sudo rebuilds —
   regenerate in a `cp -r` of the repo under /tmp, then swap the file back.

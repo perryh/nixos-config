@@ -8,12 +8,15 @@
     # Rolling nixpkgs. Used ONLY for groups listed in perry.unstableGroups
     # (see common/common.nix) — never for the OS itself — plus the per-user
     # home.nix packages that are unstable-only or want a newer build than the
-    # stable pin (omp, opencode, eas-cli).
-    #
-    # Tracks the rolling branch (no pin needed: opencode comes from here and is
-    # itself built from source in nixpkgs, so its bun is whatever unstable
-    # pairs it with).
+    # stable pin (omp, eas-cli).
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+
+    # OpenCode 2 (CLI + desktop), prebuilt from opencode.ai/npm by numtide.
+    # Kept on its OWN pinned nixpkgs (no follows): that is the combination
+    # upstream builds and tests daily, and its README warns that following a
+    # stable branch breaks it. Refresh with `nix flake update llm-agents`
+    # (moves CLI and desktop together — they share one rev).
+    llm-agents.url = "github:numtide/llm-agents.nix";
 
     home-manager = {
       url = "github:nix-community/home-manager/release-26.05";
@@ -27,7 +30,7 @@
     omp.url = "github:can1357/oh-my-pi";
   };
 
-  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, omp }: let
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, omp, llm-agents }: let
     mkHost = name:
       nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
@@ -40,6 +43,10 @@
             system = "x86_64-linux";
             config.allowUnfree = true;
           };
+          # OpenCode 2 CLI + desktop (common/home.nix). Built with
+          # llm-agents' own nixpkgs-unstable pin, not ours, so this input
+          # needs no `follows` and no overlay — see the input comments.
+          llmAgentsPkgs = llm-agents.packages.x86_64-linux;
         };
         modules = [
           ./common/common.nix
@@ -54,11 +61,11 @@
     nixosConfigurations."perry-office" = mkHost "perry-office";
     # Mac (standalone home-manager, no NixOS host): reuses common/home.nix
     # verbatim — same home packages, omp settings + models, zsh, git identity.
-    # The same nixpkgs-unstable pin is imported for darwin, so programs.omp
-    # and programs.opencode resolve to the identical version as the Linux
-    # hosts. Apple Silicon — for an Intel Mac, switch both systems to
-    # x86_64-darwin. Groups are expanded from common/pkg-groups.nix, so no
-    # repo-local packages are needed here.
+    # The same nixpkgs-unstable pin is imported for darwin, plus the same
+    # llm-agents rev, so programs.omp and programs.opencode resolve to the
+    # identical version as the Linux hosts. Apple Silicon — for an Intel Mac,
+    # switch both systems to x86_64-darwin. Groups are expanded from
+    # common/pkg-groups.nix, so no repo-local packages are needed here.
     homeConfigurations.perry-mac =
       home-manager.lib.homeManagerConfiguration {
         pkgs = import nixpkgs {
@@ -66,6 +73,9 @@
         };
         extraSpecialArgs = {
           unstablePkgs = import nixpkgs-unstable { system = "aarch64-darwin"; };
+          # Same upstream rev as the Linux hosts, so the OpenCode 2 CLI and
+          # desktop are the identical version on every machine.
+          llmAgentsPkgs = llm-agents.packages.aarch64-darwin;
           # home-manager CLI, from the SAME release-26.05 flake input as the
           # module above (so the command and the module stay version-aligned).
           # home-manager is not in nixpkgs — the CLI only ships via the

@@ -26,7 +26,7 @@ machine to machine; per-host files hold hostname + hardware specifics.
   user packages in `common/home.nix`.
 - `common/home.nix` — shared user config via home-manager (zsh, git identity,
   ripgrep/fzf/eza, the per-user agent CLIs `omp` + `opencode` 2, and
-  `eas-cli`).
+  `eas-cli`; the OpenCode 2 pair comes from the `llm-agents` flake input).
 - `pkgs/` — removed. There are no repo-local derivations anymore; `dsh` was
   the last one and now comes from nowhere (uninstalled). If a package isn't in
   nixpkgs again: add `pkgs/<name>/default.nix` as an overlay and wire it into
@@ -152,5 +152,7 @@ When a package isn't in nixpkgs at all, add a repo-local derivation under
 `pkgs/<name>/default.nix` as an overlay (wired into `nixpkgs.overlays` in
 `common/common.nix` and the flake's pkgs imports, referenced by name in a group
 or in `common/home.nix`). There are none today: `dsh` was the last one and was
-removed. `omp`, `opencode` and `eas-cli` come straight from the
-`nixpkgs-unstable` pin.
+removed. `omp` and `eas-cli` come straight from the `nixpkgs-unstable` pin;
+OpenCode 2 (CLI + desktop) comes from the `llm-agents` flake input
+(`github:numtide/llm-agents.nix`, refreshed with
+`nix flake update llm-agents`) — it keeps its own pinned nixpkgs on purpose.

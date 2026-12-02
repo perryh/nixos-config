@@ -5,7 +5,7 @@
 # Package groups: pick per-host which named groups (common/pkg-groups.nix) to
 # install via perry.systemGroups. Default = all groups (desktop). A headless
 # server would set:  perry.systemGroups = [ "core" "dev" "containers" ];
-{ config, pkgs, lib, unstablePkgs, omp, ... }:
+{ config, pkgs, lib, unstablePkgs, omp, llmAgentsPkgs, ... }:
 
 let
   groups = import ./pkg-groups.nix { inherit pkgs; };
@@ -259,8 +259,9 @@ in
     # system package group. The upstream module (flake input `omp`) provides
     # programs.omp, which owns ~/.omp/agent/config.yml — see common/home.nix.
     home-manager.sharedModules = [ omp.homeManagerModules.default ];
-    # Rolling set for per-user packages that track nixpkgs-unstable (home.nix).
-    home-manager.extraSpecialArgs = { inherit unstablePkgs; };
+    # Rolling set for per-user packages that track nixpkgs-unstable (home.nix),
+    # plus the llm-agents set for OpenCode 2 (CLI + desktop).
+    home-manager.extraSpecialArgs = { inherit unstablePkgs llmAgentsPkgs; };
     home-manager.users.perryh = import ./home.nix;
   };
 }

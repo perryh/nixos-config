@@ -1,7 +1,7 @@
 # Shared user/home config (home-manager) — identical on every host.
 # Host-specific user tweaks belong in hosts/<name>.nix under
 # home-manager.users.perryh = { ... }.
-{ pkgs, unstablePkgs, ... }: {
+{ pkgs, unstablePkgs, llmAgentsPkgs, ... }: {
   home.stateVersion = "26.05";
 
   home.packages = (with pkgs; [
@@ -10,21 +10,31 @@
     eza
   ]) ++ [
     # OpenCode 2 desktop GUI client — per-user next to the opencode CLI
-    # (programs.opencode below), from the same nixpkgs-unstable pin, so the
-    # GUI and CLI are always the same version. It is a GUI app, so it does not
-    # live in a system group (those are Linux-only on the Mac); the darwin
-    # build exists, so this covers every machine. Stable 26.05 only has
-    # 1.15.10 here, which would drift from the unstable CLI.
-    unstablePkgs.opencode-desktop
+    # (programs.opencode below), from the SAME llm-agents.nix rev, so the GUI
+    # and CLI are always the same version. It is a GUI app, so it does not
+    # live in a system group (those are Linux-only on the Mac); llm-agents
+    # ships both a linux .deb repack and a darwin .dmg, so this covers every
+    # machine.
+    llmAgentsPkgs.opencode2-desktop
+    # llm-agents installs the OpenCode 2 CLI as `opencode2` on purpose (so it
+    # can coexist with v1's `opencode`). Keep the old command name as a
+    # symlink so scripts, shell history and PATH lookups by the desktop app
+    # keep working; the wrapper in opencode2 still supplies ripgrep on PATH.
+    (pkgs.runCommand "opencode-2-compat" { } ''
+      mkdir -p $out/bin
+      ln -s ${llmAgentsPkgs.opencode2}/bin/opencode2 $out/bin/opencode
+    '')
     # Expo Application Services CLI (eas build/submit/update). The stable
     # 26.05 pin is far behind (18.7.0 there vs 27.2.0 on unstable), so it
-    # rides the same nixpkgs-unstable pin as omp/opencode. It is a plain
-    # Node CLI (no GUI), so per-user home.packages keeps one version on the
-    # NixOS hosts and the Mac alike.
+    # rides the nixpkgs-unstable pin. It is a plain Node CLI (no GUI), so
+    # per-user home.packages keeps one version on the NixOS hosts and the Mac
+    # alike.
     unstablePkgs.eas-cli
   ];
   # OMP coding agent (omp.sh). Installed per-user from the nixpkgs-unstable
-  # pin; the upstream home-manager module owns the config. On every switch the
+  # pin; the upstream home-manager module owns the config. (llm-agents.nix
+  # also carries an `omp` package — deliberately not used: the official flake
+  # + nixpkgs build is what this repo tracks.) On every switch the
   # declared settings are installed to ~/.omp/agent/config.yml as a writable
   # copy (omp locks + rewrites the file at runtime), so runtime changes made
   # inside omp (/settings) are overwritten by these values next switch.
@@ -66,19 +76,26 @@
     };
   };
 
-  # OpenCode 2 CLI (opencode.ai). Installed per-user here (not in a system
-  # group, which is Linux-only) so the Mac gets it too. The package comes
-  # from the same nixpkgs-unstable pin as omp — nixpkgs now carries
-  # opencode v2, so no repo-local overlay is needed; its wrapper also sets
-  # OPENCODE_DISABLE_AUTOUPDATE, so the version is whatever that pin holds.
+  # OpenCode 2 CLI (opencode.ai), prebuilt by llm-agents.nix from the
+  # published Bun executable. Installed per-user here (not in a system group,
+  # which is Linux-only) so the Mac gets it too. The version is whatever the
+  # `llm-agents` flake input pins (nix flake update llm-agents); nixpkgs no
+  # longer provides it. The binary is `opencode2`, with `opencode` kept as a
+  # compat symlink above.
   # No settings here on purpose: the module writes ~/.config/opencode/
   # opencode.json + tui.json only when programs.opencode.settings/tui are set,
   # and this machine's opencode.json is hand-written (plugins, providers, TUI
   # session script).
   programs.opencode = {
     enable = true;
-    package = unstablePkgs.opencode;
+    package = llmAgentsPkgs.opencode2;
   };
+
+  # nixpkgs' opencode wrapper used to set this; llm-agents' does not, and the
+  # store path is read-only, so keep the binary from trying to self-update.
+  # home-manager exports sessionVariables to the systemd user session
+  # (environment.d), so GUI launches see it too.
+  home.sessionVariables.OPENCODE_DISABLE_AUTOUPDATE = "true";
 
   # Custom OMP models live in models.yml, separately from config.yml.
   home.file.".omp/agent/models.yml".source =
