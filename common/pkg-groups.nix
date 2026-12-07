@@ -138,7 +138,7 @@
     ghostty  # GPU-accelerated terminal (needs a desktop session)
   ];
   chat = with pkgs; [
-    vesktop  # Discord desktop client (Vencord preinstalled)
+    discord  # official Discord client (unfree); replaced vesktop/Vencord
     signal-desktop
     slack
   ];
