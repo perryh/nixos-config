@@ -40,6 +40,10 @@
     nmap
     iperf3
     tcpdump
+    # Pure-Python Ookla Speedtest client (`speedtest`), MIT. The official
+    # Ookla binary is `ookla-speedtest` and is unfree; both are installable
+    # now that the darwin pkgs import also sets allowUnfree.
+    speedtest-cli
   ];
   # Language toolchains. Safe on any host, but best tracked via
   # perry.unstableGroups: the stable 26.05 pin lags (python3 3.13, rust 1.95)
