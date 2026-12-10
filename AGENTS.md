@@ -115,6 +115,11 @@ No CI, no test suite, no linter — nix parse/eval is the check.
   hand-kept darwin subset — verified against the locked pin. Excluded on
   purpose: `containers` (no docker daemon on darwin).
   The Mac's pkgs imports therefore need no repo-local overlay.
+- Both darwin pkgs sets (`pkgs` and `unstablePkgs`) set
+  `config.allowUnfree = true`, matching the NixOS side, so an unfree member
+  of an enabled group (e.g. `ookla-speedtest`, or `brave` if `browsers` were
+  ever enabled) evaluates on the Mac too; only `lib.meta.availableOn` prunes
+  Linux-only packages.
 - Deploy: `home-manager switch --flake ~/git/nixos-config#perry-mac`.
 - Verify from either Linux host (darwin configs evaluate fine there; they
   just can't build): `nix eval

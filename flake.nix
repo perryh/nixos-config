@@ -68,11 +68,18 @@
     # common/pkg-groups.nix, so no repo-local packages are needed here.
     homeConfigurations.perry-mac =
       home-manager.lib.homeManagerConfiguration {
+        # Unfree allowed on darwin too (same as the NixOS pkgs sets), so a
+        # group expanded from common/pkg-groups.nix never needs a
+        # darwin-only subset just because a member is unfree.
         pkgs = import nixpkgs {
           system = "aarch64-darwin";
+          config.allowUnfree = true;
         };
         extraSpecialArgs = {
-          unstablePkgs = import nixpkgs-unstable { system = "aarch64-darwin"; };
+          unstablePkgs = import nixpkgs-unstable {
+            system = "aarch64-darwin";
+            config.allowUnfree = true;
+          };
           # Same upstream rev as the Linux hosts, so the OpenCode 2 CLI and
           # desktop are the identical version on every machine.
           llmAgentsPkgs = llm-agents.packages.aarch64-darwin;
